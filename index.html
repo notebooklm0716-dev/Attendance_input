@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>勤務表入力システム</title>
+    
+    <!-- React & Babel (JSXコンパイラ) -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Tailwind CSS (スタイリング) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons (アイコン) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // LucideアイコンをReactコンポーネントとして模倣する簡易的な定義
+        const Trash2 = () => <i data-lucide="trash-2"></i>;
+        const RotateCcw = () => <i data-lucide="rotate-ccw"></i>;
+        const Download = () => <i data-lucide="download"></i>;
+
+        const { useState, useEffect, useRef } = React;
+
+        function App() {
+          // --- ステート定義 ---
+          const [isVisible, setIsVisible] = useState(true);
+          const [year, setYear] = useState(new Date().getFullYear());
+          const [month, setMonth] = useState(new Date().getMonth() + 1);
+          const [shifts, setShifts] = useState({});
+          const [showToast, setShowToast] = useState(false);
+
+          const firstInputRef = useRef(null);
+          const csvButtonRef = useRef(null);
+
+          const shiftMap = {
+            '1': '早', '2': '日', '3': '遅', '4': '☆', '5': '★', '6': '準', '7': '深'
+          };
+
+          // アイコンを再描画するための処理
+          useEffect(() => {
+            if (window.lucide) {
+              window.lucide.createIcons();
+            }
+          });
+
+          useEffect(() => {
+            const now = new Date();
+            const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+            setYear(nextMonth.getFullYear());
+            setMonth(nextMonth.getMonth() + 1);
+          }, []);
+
+          useEffect(() => {
+            if (isVisible && firstInputRef.current) {
+              firstInputRef.current.focus();
+            }
+          }, [isVisible]);
+
+          const handleInputChange = (day, val) => {
+            if (val !== "" && val !== " " && !/^[1-7]$/.test(val)) return;
+            setShifts(prev => ({ ...prev, [day]: val }));
+
+            if (val !== "") {
+              const nextDay = day + 1;
+              const nextInput = document.querySelector(`input[data-day="${nextDay}"]`);
+              if (nextInput) {
+                nextInput.focus();
+              } else {
+                if (csvButtonRef.current) {
+                  csvButtonRef.current.focus();
+                }
+              }
+            }
+          };
+
+          const handleReset = () => {
+            setShifts({});
+            setIsVisible(false);
+            setTimeout(() => {
+              setIsVisible(true);
+            }, 10);
+          };
+
+          const copyCsv = () => {
+            let csv = `${year}年 ${month}月\n`;
+            const daysInMonth = new Date(year, month, 0).getDate();
+            for (let i = 1; i <= daysInMonth; i++) {
+              const dateObj = new Date(year, month - 1, i);
+              const dow = ['日', '月', '火', '水', '木', '金', '土'][dateObj.getDay()];
+              const shift = shiftMap[shifts[i]] || "";
+              csv += `"${i}${dow}","${shift}"\n`;
+            }
+
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = csv;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempTextArea);
+
+            setShowToast(true);
+            setTimeout(() => setShowToast(false), 3000);
+          };
+
+          const daysInMonth = new Date(year, month, 0).getDate();
+          const daysArray = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+          const col1 = daysArray.filter(d => d <= 15);
+          const col2 = daysArray.filter(d => d > 15);
+
+          const renderTable = (days) => (
+            <table className="w-full border-collapse border border-slate-300 text-sm">
+              <thead className="bg-slate-50">
+                <tr>
+                  <th className="border border-slate-300 p-2 w-24">日付</th>
+                  <th className="border border-slate-300 p-2 w-20">入力</th>
+                  <th className="border border-slate-300 p-2">区分</th>
+                </tr>
+              </thead>
+              <tbody>
+                {days.map(day => {
+                  const dateObj = new Date(year, month - 1, day);
+                  const dow = dateObj.getDay();
+                  const dayName = ['日', '月', '火', '水', '木', '金', '土'][dow];
+                  const isSun = dow === 0;
+                  const isSat = dow === 6;
+
+                  return (
+                    <tr key={day} className="even:bg-slate-50">
+                      <td className={`border border-slate-300 p-2 text-center font-medium ${isSun ? 'text-red-600 bg-red-50' : isSat ? 'text-blue-600 bg-blue-50' : ''}`}>
+                        {day}日({dayName})
+                      </td>
+                      <td className="border border-slate-300 p-0">
+                        <input
+                          type="text"
+                          ref={day === 1 ? firstInputRef : null}
+                          data-day={day}
+                          inputMode="search"
+                          maxLength="1"
+                          value={shifts[day] || ""}
+                          onChange={(e) => handleInputChange(day, e.target.value)}
+                          onFocus={(e) => e.target.select()}
+                          style={{ imeMode: 'disabled' }}
+                          className="w-full h-10 text-center border-none focus:ring-2 focus:ring-blue-500 outline-none bg-transparent"
+                          autoComplete="off"
+                        />
+                      </td>
+                      <td className="border border-slate-300 p-2 text-center font-bold text-lg text-slate-700">
+                        {shiftMap[shifts[day]] || ""}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          );
+
+          return (
+            <div className="min-h-screen bg-slate-100 p-4 md:p-8 font-sans">
+              <div className="max-w-4xl mx-auto bg-white shadow-xl rounded-2xl overflow-hidden relative">
+                {showToast && (
+                  <div className="fixed bottom-10 left-1/2 transform -translate-x-1/2 z-50 bg-slate-800 text-white px-6 py-3 rounded-full shadow-2xl">
+                    CSVをコピーしました
+                  </div>
+                )}
+                <div className="p-6 border-b border-slate-200 sticky top-0 bg-white z-10">
+                  <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
+                    <h1 className="text-2xl font-black text-slate-800">勤務表入力システム</h1>
+                    <div className="flex gap-2">
+                      <button onClick={handleReset} className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-all shadow-md active:scale-95">
+                        <RotateCcw /> 初期化
+                      </button>
+                      <button ref={csvButtonRef} onClick={copyCsv} className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-lg transition-all shadow-md focus:ring-4 focus:ring-emerald-300 outline-none active:scale-95">
+                        <Download /> CSV取得
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-row flex-wrap items-center gap-4 mb-2">
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center gap-1.5">
+                        <select value={year} onChange={(e) => setYear(parseInt(e.target.value))} className="border border-slate-300 text-lg font-bold rounded-lg px-2 py-2 bg-white">
+                          {[2024, 2025, 2026, 2027, 2028].map(y => <option key={y} value={y}>{y}</option>)}
+                        </select>
+                        <span className="text-lg font-bold text-slate-600">年</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <select value={month} onChange={(e) => setMonth(parseInt(e.target.value))} className="border border-slate-300 text-lg font-bold rounded-lg px-2 py-2 bg-white">
+                          {Array.from({ length: 12 }, (_, i) => i + 1).map(m => <option key={m} value={m}>{m}</option>)}
+                        </select>
+                        <span className="text-lg font-bold text-slate-600">月</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-start gap-x-4 gap-y-1 py-1.5 px-4 rounded-xl bg-slate-50 border border-slate-200 grow min-w-0">
+                      {Object.entries(shiftMap).map(([k, v]) => (
+                        <div key={k} className="flex items-baseline gap-1 min-w-fit">
+                          <span className="font-black text-2xl text-blue-600 italic leading-none">{k}</span>
+                          <span className="text-slate-400 text-xs">:</span>
+                          <span className="font-bold text-lg text-slate-700">{v}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="px-6 py-2">
+                  {isVisible ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in duration-300">
+                      <div className="overflow-hidden rounded-xl border border-slate-300">{renderTable(col1)}</div>
+                      <div className="overflow-hidden rounded-xl border border-slate-300">{renderTable(col2)}</div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center py-20">
+                      <p className="text-slate-400 animate-pulse">初期化中...</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
