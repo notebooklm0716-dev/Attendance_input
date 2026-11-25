@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>勤務表入力</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f1f5f9; font-family: sans-serif; color: #1e293b; }
+  .page { min-height: 100vh; padding: 16px; }
+  @media (min-width: 768px) { .page { padding: 32px; } }
+  .card { max-width: 56rem; margin: 0 auto; background: #fff; box-shadow: 0 20px 25px -5px rgba(0,0,0,.1), 0 8px 10px -6px rgba(0,0,0,.1); border-radius: 16px; overflow: hidden; position: relative; }
+  .header { padding: 24px; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; background: #fff; z-index: 10; }
+  /* 上部の幅は「年月＋凡例」の1行の自然な長さが最大幅。その幅で中央に置く */
+  .head-inner { width: fit-content; max-width: 100%; margin: 0 auto; }
+  .header-row { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; width: 100%; }
+  .buttons { margin-left: auto; }
+  h1 { font-size: 24px; font-weight: 900; color: #1e293b; margin: 0; }
+  .buttons { display: flex; gap: 8px; }
+  button { border: none; cursor: pointer; font-weight: 700; color: #fff; padding: 8px 16px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,.1); font-size: 14px; }
+  button:active { transform: scale(.95); }
+  #resetBtn { background: #dc2626; }
+  #resetBtn:hover { background: #b91c1c; }
+  #saveBtn { background: #059669; }
+  #saveBtn:hover { background: #047857; }
+  #saveBtn:focus { outline: none; box-shadow: 0 0 0 4px #6ee7b7; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 8px; }
+  .ym { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .ym-group { display: flex; align-items: center; gap: 6px; }
+  select { border: 1px solid #cbd5e1; font-size: 18px; font-weight: 700; border-radius: 8px; padding: 8px; background: #fff; color: #1e293b; }
+  .ym-label { font-size: 18px; font-weight: 700; color: #475569; }
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 6px 16px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; min-width: 0; }
+  .legend-item { display: flex; align-items: baseline; gap: 4px; min-width: fit-content; }
+  .legend-num { font-weight: 900; font-size: 24px; color: #2563eb; font-style: italic; line-height: 1; }
+  .legend-colon { color: #94a3b8; font-size: 12px; }
+  .legend-char { font-weight: 700; font-size: 18px; color: #334155; }
+  .body-area { padding: 8px 24px; }
+  .tables { display: grid; grid-template-columns: max-content; gap: 32px; justify-content: center; }
+  @media (min-width: 620px) { .tables { grid-template-columns: max-content max-content; } }
+  .table-wrap { overflow: hidden; border-radius: 12px; border: 1px solid #cbd5e1; align-self: start; width: max-content; }
+  table { width: 240px; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+  th.col-date, td.date { width: 96px; }
+  th.col-input, td.input-cell { width: 72px; }
+  th.col-kind, td.kind { width: 72px; }
+  th, td { border: 1px solid #cbd5e1; }
+  thead th { background: #f8fafc; padding: 8px; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  td.date { padding: 8px; text-align: center; font-weight: 500; }
+  td.date.sun { color: #dc2626; background: #fef2f2; }
+  td.date.sat { color: #2563eb; background: #eff6ff; }
+  td.input-cell { padding: 0; }
+  td.kind { padding: 8px; text-align: center; font-weight: 700; font-size: 18px; color: #334155; }
+  td.input-cell input { width: 100%; height: 40px; text-align: center; border: none; outline: none; background: transparent; font-size: 14px; color: #1e293b; }
+  td.input-cell input:focus { box-shadow: inset 0 0 0 2px #3b82f6; }
+  #toast { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 50; background: #1e293b; color: #fff; padding: 12px 24px; border-radius: 9999px; box-shadow: 0 25px 50px -12px rgba(0,0,0,.25); display: none; font-size: 14px; }
+</style>
+
+    <!-- PWA設定 -->
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="icon" href="./favicon.ico" sizes="any">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="勤務csv">
+</head>
+<body>
+<div class="page">
+  <div class="card">
+    <div id="toast"></div>
+    <div class="header">
+     <div class="head-inner">
+      <div class="header-row">
+        <h1>勤務表入力システム</h1>
+        <div class="buttons">
+          <button id="resetBtn" type="button">↺ 表の初期化</button>
+          <button id="saveBtn" type="button">↓ テキスト保存</button>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="ym">
+          <div class="ym-group">
+            <select id="yearSelect" aria-label="年"></select>
+            <span class="ym-label">年</span>
+          </div>
+          <div class="ym-group">
+            <select id="monthSelect" aria-label="月"></select>
+            <span class="ym-label">月</span>
+          </div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+     </div>
+    </div>
+    <div class="body-area">
+      <div class="tables">
+        <div class="table-wrap"><table>
+          <thead><tr><th class="col-date">日付</th><th class="col-input">入力</th><th class="col-kind">区分</th></tr></thead>
+          <tbody id="tbody1"></tbody>
+        </table></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th class="col-date">日付</th><th class="col-input">入力</th><th class="col-kind">区分</th></tr></thead>
+          <tbody id="tbody2"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var shiftMap = { '1': '早', '2': '日', '3': '遅', '4': '☆', '5': '★', '6': '準', '7': '深' };
+  var dowNames = ['日', '月', '火', '水', '木', '金', '土'];
+
+  // 入力データ（日 -> 数字1文字）。保存はテキストファイルへの書き出しで行う。
+  var shifts = {};
+
+  var yearSelect = document.getElementById('yearSelect');
+  var monthSelect = document.getElementById('monthSelect');
+  var tbody1 = document.getElementById('tbody1');
+  var tbody2 = document.getElementById('tbody2');
+  var toast = document.getElementById('toast');
+
+  // --- 初期表示は「翌月」。最初から翌月で組み立てるので、今月→翌月の切り替えは起きない ---
+  var now = new Date();
+  var nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  var initialYear = nextMonth.getFullYear();
+  var initialMonth = nextMonth.getMonth() + 1;
+
+  // --- 年は「起動時の年」と「翌年」の2つだけ ---
+  [now.getFullYear(), now.getFullYear() + 1].forEach(function (y) {
+    var opt = document.createElement('option');
+    opt.value = y;
+    opt.textContent = y;
+    yearSelect.appendChild(opt);
+  });
+  for (var m = 1; m <= 12; m++) {
+    var mopt = document.createElement('option');
+    mopt.value = m;
+    mopt.textContent = m;
+    monthSelect.appendChild(mopt);
+  }
+  yearSelect.value = initialYear;
+  monthSelect.value = initialMonth;
+
+  // --- 凡例 ---
+  var legend = document.getElementById('legend');
+  Object.keys(shiftMap).forEach(function (k) {
+    var item = document.createElement('div');
+    item.className = 'legend-item';
+    var num = document.createElement('span'); num.className = 'legend-num'; num.textContent = k;
+    var colon = document.createElement('span'); colon.className = 'legend-colon'; colon.textContent = ':';
+    var ch = document.createElement('span'); ch.className = 'legend-char'; ch.textContent = shiftMap[k];
+    item.appendChild(num); item.appendChild(colon); item.appendChild(ch);
+    legend.appendChild(item);
+  });
+
+  function currentYear() { return parseInt(yearSelect.value, 10); }
+  function currentMonth() { return parseInt(monthSelect.value, 10); }
+  function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
+
+  function buildRow(day) {
+    var y = currentYear(), m = currentMonth();
+    var dateObj = new Date(y, m - 1, day);
+    var dow = dateObj.getDay();
+
+    var tr = document.createElement('tr');
+
+    var tdDate = document.createElement('td');
+    tdDate.className = 'date' + (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '');
+    tdDate.textContent = day + '日(' + dowNames[dow] + ')';
+    tr.appendChild(tdDate);
+
+    var tdInput = document.createElement('td');
+    tdInput.className = 'input-cell';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.setAttribute('data-day', day);
+    input.setAttribute('inputmode', 'numeric');
+    input.maxLength = 1;
+    input.autocomplete = 'off';
+    input.value = shifts[day] || '';
+    input.addEventListener('input', function () { onInput(day, input); });
+    input.addEventListener('focus', function () { input.select(); });
+    tdInput.appendChild(input);
+    tr.appendChild(tdInput);
+
+    var tdKind = document.createElement('td');
+    tdKind.className = 'kind';
+    tdKind.setAttribute('data-kind-for', day);
+    tdKind.textContent = shiftMap[shifts[day]] || '';
+    tr.appendChild(tdKind);
+
+    return tr;
+  }
+
+  function render() {
+    var y = currentYear(), m = currentMonth();
+    var total = daysInMonth(y, m);
+    tbody1.innerHTML = '';
+    tbody2.innerHTML = '';
+    for (var day = 1; day <= total; day++) {
+      var row = buildRow(day);
+      if (day <= 15) tbody1.appendChild(row); else tbody2.appendChild(row);
+    }
+  }
+
+  function onInput(day, input) {
+    var val = input.value;
+    if (val !== '' && !/^[1-7]$/.test(val)) {
+      input.value = shifts[day] || '';
+      return;
+    }
+    if (val === '') {
+      delete shifts[day];
+    } else {
+      shifts[day] = val;
+    }
+    var kindCell = document.querySelector('[data-kind-for="' + day + '"]');
+    if (kindCell) kindCell.textContent = shiftMap[val] || '';
+
+    if (val !== '') {
+      var next = document.querySelector('input[data-day="' + (day + 1) + '"]');
+      if (next) {
+        next.focus();
+      } else {
+        document.getElementById('saveBtn').focus();
+      }
+    }
+  }
+
+  yearSelect.addEventListener('change', render);
+  monthSelect.addEventListener('change', render);
+
+  // --- 表の初期化：表の全入力エリアの入力を消去するだけ（年月は変えない） ---
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    if (!window.confirm('表の入力をすべて消去します。よろしいですか？')) return;
+    shifts = {};
+    render();
+    var first = document.querySelector('input[data-day="1"]');
+    if (first) first.focus();
+    showToast('表を初期化しました');
+  });
+
+  // --- テキスト保存：入力データを含めた月全体を「2026年12月.txt」のようなファイルで保存 ---
+  document.getElementById('saveBtn').addEventListener('click', function () {
+    var y = currentYear(), m = currentMonth();
+    var total = daysInMonth(y, m);
+    var lines = [];
+    lines.push(y + '年 ' + m + '月');
+    for (var day = 1; day <= total; day++) {
+      var dateObj = new Date(y, m - 1, day);
+      var dow = dowNames[dateObj.getDay()];
+      var shift = shiftMap[shifts[day]] || '';
+      lines.push('"' + day + dow + '","' + shift + '"');
+    }
+    var text = lines.join('\n') + '\n';
+    var fileName = y + '年' + m + '月.txt';
+    var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showToast(fileName + ' を保存しました');
+  });
+
+  var toastTimer = null;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.style.display = 'block';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.style.display = 'none'; }, 3000);
+  }
+
+  render();
+  var firstInput = document.querySelector('input[data-day="1"]');
+  if (firstInput) firstInput.focus();
+})();
+</script>
+
+<!-- PWA_GENERATOR_SW_REGISTRATION -->
+<script>
+(function () {
+    function registerPwaServiceWorker() {
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.register("./sw.js")
+            .then(function (registration) {
+                console.log("Service Worker registered successfully:", registration.scope);
+            })
+            .catch(function (error) {
+                console.error("Service Worker registration failed:", error);
+            });
+    }
+    // window.onload を上書きせず、既存アプリの初期化処理と共存させる
+    window.addEventListener("load", registerPwaServiceWorker);
+})();
+</script>
+</body>
+</html>
