@@ -239,7 +239,12 @@
     }
   }
 
-  function applyGrid() {
+  function focusFirstDay() {
+    var firstInput = document.querySelector('input[data-day="1"]');
+    if (firstInput) firstInput.focus();
+  }
+
+  function applyGrid(withFocus) {
     shifts = {};
     unknownDays = {};
     if (!gridResults) { render(); return; }
@@ -258,10 +263,11 @@
       }
     }
     render();
+    if (withFocus) focusFirstDay();
   }
 
-  yearSelect.addEventListener('change', applyGrid);
-  monthSelect.addEventListener('change', applyGrid);
+  yearSelect.addEventListener('change', function () { applyGrid(false); });
+  monthSelect.addEventListener('change', function () { applyGrid(false); });
 
   // ============ 画像の読み取り ============
   function isGray(r, g, b) {
@@ -430,7 +436,7 @@
           showToast('カレンダーのマス目が見つかりませんでした');
           return;
         }
-        applyGrid();
+        applyGrid(true);
       };
       img.src = reader.result;
     };
@@ -482,6 +488,7 @@
   }
 
   render();
+  focusFirstDay();
 })();
 </script>
 
