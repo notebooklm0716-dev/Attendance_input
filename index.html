@@ -56,6 +56,17 @@
   #resetBtn:hover { background: #b91c1c; }
   #toast { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 50; background: #1e293b; color: #fff; padding: 12px 24px; border-radius: 9999px; box-shadow: 0 25px 50px -12px rgba(0,0,0,.25); display: none; font-size: 14px; }
 </style>
+
+    <!-- PWA設定 -->
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="icon" href="./favicon.ico" sizes="any">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="勤務csv">
 </head>
 <body>
 <div class="page">
@@ -471,6 +482,24 @@
   }
 
   render();
+})();
+</script>
+
+<!-- PWA_GENERATOR_SW_REGISTRATION -->
+<script>
+(function () {
+    function registerPwaServiceWorker() {
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.register("./sw.js")
+            .then(function (registration) {
+                console.log("Service Worker registered successfully:", registration.scope);
+            })
+            .catch(function (error) {
+                console.error("Service Worker registration failed:", error);
+            });
+    }
+    // window.onload を上書きせず、既存アプリの初期化処理と共存させる
+    window.addEventListener("load", registerPwaServiceWorker);
 })();
 </script>
 </body>
