@@ -3,27 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>勤務表入力</title>
+<title>スケジュール画像変換</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #f1f5f9; font-family: sans-serif; color: #1e293b; }
   .page { min-height: 100vh; padding: 16px; }
   @media (min-width: 768px) { .page { padding: 32px; } }
   .card { max-width: 56rem; margin: 0 auto; background: #fff; box-shadow: 0 20px 25px -5px rgba(0,0,0,.1), 0 8px 10px -6px rgba(0,0,0,.1); border-radius: 16px; overflow: hidden; position: relative; }
-  .header { padding: 24px; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; background: #fff; z-index: 10; }
-  /* 上部の幅は「年月＋凡例」の1行の自然な長さが最大幅。その幅で中央に置く */
+  .header { padding: 24px; border-bottom: 1px solid #e2e8f0; background: #fff; }
   .head-inner { width: fit-content; max-width: 100%; margin: 0 auto; }
   .header-row { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; width: 100%; }
-  .buttons { margin-left: auto; }
+  .buttons { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
   h1 { font-size: 24px; font-weight: 900; color: #1e293b; margin: 0; }
-  .buttons { display: flex; gap: 8px; }
-  button { border: none; cursor: pointer; font-weight: 700; color: #fff; padding: 8px 16px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,.1); font-size: 14px; }
-  button:active { transform: scale(.95); }
-  #resetBtn { background: #dc2626; }
-  #resetBtn:hover { background: #b91c1c; }
+  button, .file-label { border: none; cursor: pointer; font-weight: 700; color: #fff; padding: 8px 16px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,.1); font-size: 14px; display: inline-block; }
+  button:active, .file-label:active { transform: scale(.95); }
   #saveBtn { background: #059669; }
   #saveBtn:hover { background: #047857; }
-  #saveBtn:focus { outline: none; box-shadow: 0 0 0 4px #6ee7b7; }
+  .file-label { background: #2563eb; }
+  .file-label:hover { background: #1d4ed8; }
+  #fileInput { display: none; }
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 8px; }
   .ym { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
   .ym-group { display: flex; align-items: center; gap: 6px; }
@@ -34,7 +32,8 @@
   .legend-num { font-weight: 900; font-size: 24px; color: #2563eb; font-style: italic; line-height: 1; }
   .legend-colon { color: #94a3b8; font-size: 12px; }
   .legend-char { font-weight: 700; font-size: 18px; color: #334155; }
-  .body-area { padding: 8px 24px; }
+  .warn { color: #b45309; font-weight: 700; }
+  .body-area { padding: 8px 24px 24px; }
   .tables { display: grid; grid-template-columns: max-content; gap: 32px; justify-content: center; }
   @media (min-width: 620px) { .tables { grid-template-columns: max-content max-content; } }
   .table-wrap { overflow: hidden; border-radius: 12px; border: 1px solid #cbd5e1; align-self: start; width: max-content; }
@@ -49,22 +48,14 @@
   td.date.sun { color: #dc2626; background: #fef2f2; }
   td.date.sat { color: #2563eb; background: #eff6ff; }
   td.input-cell { padding: 0; }
+  td.input-cell.unknown { background: #fef3c7; }
   td.kind { padding: 8px; text-align: center; font-weight: 700; font-size: 18px; color: #334155; }
   td.input-cell input { width: 100%; height: 40px; text-align: center; border: none; outline: none; background: transparent; font-size: 14px; color: #1e293b; }
   td.input-cell input:focus { box-shadow: inset 0 0 0 2px #3b82f6; }
+  #resetBtn { background: #dc2626; }
+  #resetBtn:hover { background: #b91c1c; }
   #toast { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 50; background: #1e293b; color: #fff; padding: 12px 24px; border-radius: 9999px; box-shadow: 0 25px 50px -12px rgba(0,0,0,.25); display: none; font-size: 14px; }
 </style>
-
-    <!-- PWA設定 -->
-    <link rel="manifest" href="./manifest.json">
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-    <link rel="icon" type="image/svg+xml" href="./icon.svg">
-    <link rel="icon" href="./favicon.ico" sizes="any">
-    <meta name="theme-color" content="#ffffff">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="勤務csv">
 </head>
 <body>
 <div class="page">
@@ -73,8 +64,10 @@
     <div class="header">
      <div class="head-inner">
       <div class="header-row">
-        <h1>勤務表入力</h1>
+        <h1>スケジュール画像変換</h1>
         <div class="buttons">
+          <label class="file-label" for="fileInput">画像を選ぶ</label>
+          <input id="fileInput" type="file" accept="image/*">
           <button id="resetBtn" type="button">↺ 表の初期化</button>
           <button id="saveBtn" type="button">↓ テキスト保存</button>
         </div>
@@ -114,10 +107,31 @@
   'use strict';
 
   var shiftMap = { '1': '早', '2': '日', '3': '遅', '4': '☆', '5': '★', '6': '準', '7': '深' };
+  var charToNum = { '早': '1', '日': '2', '遅': '3', '☆': '4', '★': '5', '準': '6', '深': '7' };
   var dowNames = ['日', '月', '火', '水', '木', '金', '土'];
 
-  // 入力データ（日 -> 数字1文字）。保存はテキストファイルへの書き出しで行う。
+  // 下段文字の見本（2026年12月の実スクリーンショットから切り出した 32x16 ビットマップ、16進文字列）
+  var TEMPLATES = {
+    '深': '23ffc0003bffc0601f66c0f0036441f042e641f0f3c7c1b83b8003980018031803ffc31c0bffc70c187e07fe18ff0ffe39db8e07379bce076618400020180000',
+    '日': 'fffffffffffffffff800001ff800001ff800001ff800001ffffffffffffffffff800001ff800001ff800001ff800001ff800001ffffffffffffffffff800001f',
+    '☆': '00018000000180000007e0000007e00000066000fffc7ffffff81fff3f0000f807c003e001f00f8000f00c0000e7870000cff30001fc3f0001c0038001800180',
+    '遅': '3c3fffff3e3fffff1fbe000f07bfffff003cf07c003ffffc3e3fffffffbfffffffbffffc07bffffc07bfffff07ffffff07f807801fe00780fffffffff03fffff',
+    '準': '31cc00001d9c00e0e7ff80e0ffff81f03fff81f00bff01b819ff83183998031871ffc31c61ffc71c7fffcffeffffcffeffffce0e00c01c0700c0000000c00000'
+  };
+  var TEMPLATE_BITS = {};
+  Object.keys(TEMPLATES).forEach(function (ch) {
+    var hex = TEMPLATES[ch], bits = [];
+    for (var i = 0; i < hex.length; i++) {
+      var v = parseInt(hex[i], 16);
+      bits.push((v >> 3) & 1, (v >> 2) & 1, (v >> 1) & 1, v & 1);
+    }
+    TEMPLATE_BITS[ch] = bits;
+  });
+  var MATCH_LIMIT = 80; // これより見本と違えば「判定できなかった」にする
+
   var shifts = {};
+  var unknownDays = {};
+  var gridResults = null; // マス順の判定結果: {type:'code',char:'深'} / {type:'off'} / {type:'unknown'} / {type:'empty'}
 
   var yearSelect = document.getElementById('yearSelect');
   var monthSelect = document.getElementById('monthSelect');
@@ -125,14 +139,10 @@
   var tbody2 = document.getElementById('tbody2');
   var toast = document.getElementById('toast');
 
-  // --- 初期表示は「翌月」。最初から翌月で組み立てるので、今月→翌月の切り替えは起きない ---
+  // --- 初期表示は「翌月」（勤務表入力と同じ） ---
   var now = new Date();
   var nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  var initialYear = nextMonth.getFullYear();
-  var initialMonth = nextMonth.getMonth() + 1;
-
-  // --- 年は「起動時の年」と「翌年」の2つだけ ---
-  [now.getFullYear(), now.getFullYear() + 1].forEach(function (y) {
+  [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].forEach(function (y) {
     var opt = document.createElement('option');
     opt.value = y;
     opt.textContent = y;
@@ -144,10 +154,9 @@
     mopt.textContent = m;
     monthSelect.appendChild(mopt);
   }
-  yearSelect.value = initialYear;
-  monthSelect.value = initialMonth;
+  yearSelect.value = nextMonth.getFullYear();
+  monthSelect.value = nextMonth.getMonth() + 1;
 
-  // --- 凡例 ---
   var legend = document.getElementById('legend');
   Object.keys(shiftMap).forEach(function (k) {
     var item = document.createElement('div');
@@ -165,18 +174,14 @@
 
   function buildRow(day) {
     var y = currentYear(), m = currentMonth();
-    var dateObj = new Date(y, m - 1, day);
-    var dow = dateObj.getDay();
-
+    var dow = new Date(y, m - 1, day).getDay();
     var tr = document.createElement('tr');
-
     var tdDate = document.createElement('td');
     tdDate.className = 'date' + (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '');
     tdDate.textContent = day + '日(' + dowNames[dow] + ')';
     tr.appendChild(tdDate);
-
     var tdInput = document.createElement('td');
-    tdInput.className = 'input-cell';
+    tdInput.className = 'input-cell' + (unknownDays[day] ? ' unknown' : '');
     var input = document.createElement('input');
     input.type = 'text';
     input.setAttribute('data-day', day);
@@ -188,19 +193,16 @@
     input.addEventListener('focus', function () { input.select(); });
     tdInput.appendChild(input);
     tr.appendChild(tdInput);
-
     var tdKind = document.createElement('td');
     tdKind.className = 'kind';
     tdKind.setAttribute('data-kind-for', day);
     tdKind.textContent = shiftMap[shifts[day]] || '';
     tr.appendChild(tdKind);
-
     return tr;
   }
 
   function render() {
-    var y = currentYear(), m = currentMonth();
-    var total = daysInMonth(y, m);
+    var total = daysInMonth(currentYear(), currentMonth());
     tbody1.innerHTML = '';
     tbody2.innerHTML = '';
     for (var day = 1; day <= total; day++) {
@@ -215,50 +217,238 @@
       input.value = shifts[day] || '';
       return;
     }
-    if (val === '') {
-      delete shifts[day];
-    } else {
-      shifts[day] = val;
-    }
+    if (val === '') { delete shifts[day]; } else { shifts[day] = val; }
+    delete unknownDays[day];
+    input.parentNode.classList.remove('unknown');
     var kindCell = document.querySelector('[data-kind-for="' + day + '"]');
     if (kindCell) kindCell.textContent = shiftMap[val] || '';
-
     if (val !== '') {
       var next = document.querySelector('input[data-day="' + (day + 1) + '"]');
-      if (next) {
-        next.focus();
-      } else {
-        document.getElementById('saveBtn').focus();
-      }
+      if (next) { next.focus(); } else { document.getElementById('saveBtn').focus(); }
     }
   }
 
-  yearSelect.addEventListener('change', render);
-  monthSelect.addEventListener('change', render);
+  function applyGrid() {
+    shifts = {};
+    unknownDays = {};
+    if (!gridResults) { render(); return; }
+    var y = currentYear(), m = currentMonth();
+    var total = daysInMonth(y, m);
+    var offset = new Date(y, m - 1, 1).getDay();
+    for (var day = 1; day <= total; day++) {
+      var res = gridResults[offset + day - 1];
+      if (!res) { unknownDays[day] = true; continue; }
+      if (res.type === 'code') {
+        shifts[day] = charToNum[res.char];
+      } else if (res.type === 'off') {
+        // 休は空欄
+      } else {
+        unknownDays[day] = true;
+      }
+    }
+    render();
+  }
 
-  // --- 表の初期化：表の全入力エリアの入力を消去するだけ（年月は変えない） ---
+  yearSelect.addEventListener('change', applyGrid);
+  monthSelect.addEventListener('change', applyGrid);
+
+  // ============ 画像の読み取り ============
+  function isGray(r, g, b) {
+    return Math.abs(r - g) < 12 && Math.abs(g - b) < 12 && r >= 180 && r <= 235;
+  }
+  function classifyPx(r, g, b) {
+    if (b > 150 && r < 100 && g < 100) return 'blue';
+    if (r > 180 && g < 80 && b < 80) return 'red';
+    if (r > 200 && g > 70 && g < 210 && b < 130 && b < g * 0.6) return 'orange';
+    return null;
+  }
+  function groupStarts(flags, maxGap) {
+    var starts = [], last = -100;
+    for (var i = 0; i < flags.length; i++) {
+      if (!flags[i]) continue;
+      if (i - last > maxGap) starts.push(i);
+      last = i;
+    }
+    return starts;
+  }
+
+  // 下段文字の切り出しを 32x16 ビットマップに正規化する（面積加重の平均で縮小・拡大）
+  function normalizedBits(pts, bx0, by0, bx1, by1) {
+    var W = bx1 - bx0 + 1, H = by1 - by0 + 1;
+    var fx = 32 / W, fy = 16 / H;
+    var acc = new Array(512);
+    for (var i = 0; i < 512; i++) acc[i] = 0;
+    for (var n = 0; n < pts.length; n++) {
+      var sx = pts[n][0] - bx0, sy = pts[n][1] - by0;
+      var xStart = sx * fx, xEnd = (sx + 1) * fx;
+      var yStart = sy * fy, yEnd = (sy + 1) * fy;
+      for (var tx = Math.floor(xStart); tx < Math.ceil(xEnd); tx++) {
+        var ox = Math.min(xEnd, tx + 1) - Math.max(xStart, tx);
+        if (ox <= 0) continue;
+        for (var ty = Math.floor(yStart); ty < Math.ceil(yEnd); ty++) {
+          var oy = Math.min(yEnd, ty + 1) - Math.max(yStart, ty);
+          if (oy <= 0) continue;
+          acc[ty * 32 + tx] += ox * oy;
+        }
+      }
+    }
+    var bits = [];
+    for (var p = 0; p < 512; p++) bits.push(acc[p] > 0.3137 ? 1 : 0);
+    return bits;
+  }
+  function matchTemplate(bits) {
+    var bestChar = null, bestDist = 1e9;
+    Object.keys(TEMPLATE_BITS).forEach(function (ch) {
+      var tb = TEMPLATE_BITS[ch], d = 0;
+      for (var i = 0; i < 512; i++) if (bits[i] !== tb[i]) d++;
+      if (d < bestDist) { bestDist = d; bestChar = ch; }
+    });
+    return { char: bestChar, dist: bestDist };
+  }
+
+  function detect(imgData, w, h) {
+    var data = imgData.data;
+    function px(x, y) {
+      var i = (y * w + x) * 4;
+      return [data[i], data[i + 1], data[i + 2]];
+    }
+    // 横線：幅の70%以上がグレーの行
+    var hFlags = [];
+    for (var y = 0; y < h; y++) {
+      var cnt = 0;
+      for (var x = 0; x < w; x++) { var p = px(x, y); if (isGray(p[0], p[1], p[2])) cnt++; }
+      hFlags.push(cnt > w * 0.7);
+    }
+    var hStarts = groupStarts(hFlags, 3);
+    var rowTops = [], rowBottoms = [];
+    for (var i = 0; i + 1 < hStarts.length; i++) {
+      var hh = hStarts[i + 1] - hStarts[i];
+      if (hh >= 80 && hh <= 400) { rowTops.push(hStarts[i]); rowBottoms.push(hStarts[i + 1]); }
+    }
+    if (!rowTops.length) return null;
+    // 縦線：高さの40%以上がグレーの列
+    var vFlags = [];
+    for (var xx = 0; xx < w; xx++) {
+      var c2 = 0;
+      for (var yy = 0; yy < h; yy++) { var q = px(xx, yy); if (isGray(q[0], q[1], q[2])) c2++; }
+      vFlags.push(c2 > h * 0.4);
+    }
+    var vStarts = groupStarts(vFlags, 3);
+    var colLeft = [], colRight = [];
+    if (vStarts.length >= 8) {
+      for (var c = 0; c < 7; c++) { colLeft.push(vStarts[c]); colRight.push(vStarts[c + 1]); }
+    } else {
+      for (var c3 = 0; c3 < 7; c3++) { colLeft.push(Math.floor(c3 * w / 7)); colRight.push(Math.floor((c3 + 1) * w / 7)); }
+    }
+
+    var results = [];
+    for (var r = 0; r < rowTops.length; r++) {
+      for (var col = 0; col < 7; col++) {
+        var x0 = colLeft[col], x1 = colRight[col];
+        var y0 = rowTops[r], y1 = rowBottoms[r];
+        var cellW = x1 - x0, cellH = y1 - y0;
+        var pts = [];       // 青・オレンジの点（マス内相対座標）
+        var redCentre = 0;  // 中央付近の赤い点の数（休の判定用）
+        var cy0 = Math.floor(y0 + cellH * 0.35), cy1 = Math.floor(y0 + cellH * 0.95);
+        var cx0 = Math.floor(x0 + cellW * 0.15), cx1 = Math.floor(x0 + cellW * 0.85);
+        for (var yy2 = y0; yy2 < y1; yy2++) {
+          for (var xx2 = x0; xx2 < x1; xx2++) {
+            var p2 = px(xx2, yy2);
+            var cl = classifyPx(p2[0], p2[1], p2[2]);
+            if (cl === 'blue' || cl === 'orange') pts.push([xx2 - x0, yy2 - y0]);
+            else if (cl === 'red' && yy2 >= cy0 && yy2 < cy1 && xx2 >= cx0 && xx2 < cx1) redCentre++;
+          }
+        }
+        if (!pts.length) {
+          results.push(redCentre >= 50 ? { type: 'off' } : { type: 'empty' });
+          continue;
+        }
+        // 縦方向の投影で行（文字の段）に分ける。左上の日付数字は除く
+        var rowCount = {};
+        pts.forEach(function (pt) { rowCount[pt[1]] = (rowCount[pt[1]] || 0) + 1; });
+        var ys = Object.keys(rowCount).map(Number).sort(function (a, b) { return a - b; });
+        var groups = [];
+        ys.forEach(function (yv) {
+          if (groups.length && yv - groups[groups.length - 1][groups[groups.length - 1].length - 1] <= 3) groups[groups.length - 1].push(yv);
+          else groups.push([yv]);
+        });
+        groups = groups.filter(function (g) { return g[0] > cellH * 0.3; });
+        if (!groups.length) {
+          results.push(redCentre >= 50 ? { type: 'off' } : { type: 'empty' });
+          continue;
+        }
+        var gLast = groups[groups.length - 1];
+        var sel = pts.filter(function (pt) { return pt[1] >= gLast[0] && pt[1] <= gLast[gLast.length - 1]; });
+        var bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
+        sel.forEach(function (pt) {
+          if (pt[0] < bx0) bx0 = pt[0];
+          if (pt[0] > bx1) bx1 = pt[0];
+          if (pt[1] < by0) by0 = pt[1];
+          if (pt[1] > by1) by1 = pt[1];
+        });
+        var bits = normalizedBits(sel, bx0, by0, bx1, by1);
+        var match = matchTemplate(bits);
+        if (match.dist <= MATCH_LIMIT) results.push({ type: 'code', char: match.char });
+        else results.push({ type: 'unknown' });
+      }
+    }
+    return results;
+  }
+
+  document.getElementById('fileInput').addEventListener('change', function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        var ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0);
+        var imgData;
+        try {
+          imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        } catch (e) {
+          showToast('画像を読み取れませんでした');
+          return;
+        }
+        gridResults = detect(imgData, canvas.width, canvas.height);
+        if (!gridResults) {
+          showToast('カレンダーのマス目が見つかりませんでした');
+          return;
+        }
+        applyGrid();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // --- 表の初期化：表の全入力を消去するだけ（年月は変えない） ---
   document.getElementById('resetBtn').addEventListener('click', function () {
     if (!window.confirm('表の入力をすべて消去します。よろしいですか？')) return;
     shifts = {};
+    unknownDays = {};
     render();
     var first = document.querySelector('input[data-day="1"]');
     if (first) first.focus();
     showToast('表を初期化しました');
   });
 
-  // --- テキスト保存：入力データを含めた月全体を「2026年12月.txt」のようなファイルで保存 ---
+  // --- テキスト保存（勤務表入力と同じ形式） ---
   document.getElementById('saveBtn').addEventListener('click', function () {
     var y = currentYear(), m = currentMonth();
     var total = daysInMonth(y, m);
     var lines = [];
     lines.push(y + '年 ' + m + '月');
     for (var day = 1; day <= total; day++) {
-      var dateObj = new Date(y, m - 1, day);
-      var dow = dowNames[dateObj.getDay()];
+      var dow = dowNames[new Date(y, m - 1, day).getDay()];
       var shift = shiftMap[shifts[day]] || '';
       lines.push('"' + day + dow + '","' + shift + '"');
     }
-    var text = lines.join('\n') + '\n';
+    var text = lines.join('\r\n') + '\r\n';
     var fileName = y + '年' + m + '月.txt';
     var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     var url = URL.createObjectURL(blob);
@@ -281,26 +471,6 @@
   }
 
   render();
-  var firstInput = document.querySelector('input[data-day="1"]');
-  if (firstInput) firstInput.focus();
-})();
-</script>
-
-<!-- PWA_GENERATOR_SW_REGISTRATION -->
-<script>
-(function () {
-    function registerPwaServiceWorker() {
-        if (!("serviceWorker" in navigator)) return;
-        navigator.serviceWorker.register("./sw.js")
-            .then(function (registration) {
-                console.log("Service Worker registered successfully:", registration.scope);
-            })
-            .catch(function (error) {
-                console.error("Service Worker registration failed:", error);
-            });
-    }
-    // window.onload を上書きせず、既存アプリの初期化処理と共存させる
-    window.addEventListener("load", registerPwaServiceWorker);
 })();
 </script>
 </body>
